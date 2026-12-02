@@ -37,6 +37,11 @@ npm run dev
 
 A API vai rodar em `http://localhost:3000`.
 
+5. Para rodar os testes:
+```bash
+npm test
+```
+
 ## Rotas
 
 As rotas privadas exigem o header `Authorization: Bearer <token>`.
