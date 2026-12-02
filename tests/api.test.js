@@ -13,6 +13,7 @@ const prisma = new PrismaClient();
 let tokenAdmin;
 let tokenUser;
 let salaId;
+let reservaId;
 
 beforeAll(async () => {
   execSync('npx prisma db push --skip-generate', {
@@ -125,6 +126,7 @@ describe('Testes basicos da API de Reserva de Salas', () => {
       });
 
     expect(ok.status).toBe(201);
+    reservaId = ok.body.id;
 
     const conflito = await request(app)
       .post('/api/reservations')
@@ -153,5 +155,42 @@ describe('Testes basicos da API de Reserva de Salas', () => {
 
     expect(res.status).toBe(422);
     expect(res.body.errors).toBeDefined();
+  });
+
+  test('consulta reservas e controla permissao no cancelamento (403 e 204)', async () => {
+    const minhas = await request(app)
+      .get('/api/reservations/me')
+      .set('Authorization', `Bearer ${tokenUser}`);
+
+    expect(minhas.status).toBe(200);
+    expect(minhas.body.length).toBe(1);
+
+    const daSala = await request(app)
+      .get(`/api/rooms/${salaId}/reservations?date=2026-12-15`)
+      .set('Authorization', `Bearer ${tokenUser}`);
+
+    expect(daSala.status).toBe(200);
+    expect(daSala.body.length).toBe(1);
+    expect(daSala.body[0].user.password).toBeUndefined();
+
+    await request(app)
+      .post('/api/register')
+      .send({ name: 'Outro', email: 'outro@teste.com', password: '123' });
+
+    const loginOutro = await request(app)
+      .post('/api/login')
+      .send({ email: 'outro@teste.com', password: '123' });
+
+    const cancelOutro = await request(app)
+      .delete(`/api/reservations/${reservaId}`)
+      .set('Authorization', `Bearer ${loginOutro.body.token}`);
+
+    expect(cancelOutro.status).toBe(403);
+
+    const cancelDono = await request(app)
+      .delete(`/api/reservations/${reservaId}`)
+      .set('Authorization', `Bearer ${tokenUser}`);
+
+    expect(cancelDono.status).toBe(204);
   });
 });

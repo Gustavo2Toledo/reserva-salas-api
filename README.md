@@ -51,7 +51,7 @@ A API vai rodar em `http://localhost:3000`.
 ## Como testar
 
 ### 1. Testes automatizados (Jest + Supertest)
-Roda os 5 testes principais em um banco de teste separado (`prisma/test.db`), sem alterar os dados do `dev.db`:
+Roda os 6 testes principais em um banco de teste separado (`prisma/test.db`), sem alterar os dados do `dev.db`:
 ```bash
 npm test
 ```
@@ -66,6 +66,8 @@ Com o servidor rodando (`npm run dev`), o passo a passo para testar o fluxo comp
 5. **Testar permissão `403`**: tentar criar sala (`POST /api/rooms`) usando o token de usuário comum.
 6. **Criar uma reserva** (`POST /api/reservations`) com uma data futura, passando o `roomId` e o token no header `Authorization: Bearer <token>`.
 7. **Testar conflito `409`**: enviar outra reserva para a mesma sala no mesmo horário.
+8. **Consultar reservas**: testar `GET /api/reservations/me` e `GET /api/rooms/:id/reservations?date=2026-12-10`.
+9. **Cancelar reserva**: testar `DELETE /api/reservations/:id` com outro usuário (`403`) e depois com o dono ou admin (`204`).
 
 ## Rotas
 
@@ -76,11 +78,14 @@ As rotas privadas exigem o header `Authorization: Bearer <token>`.
 | `POST` | `/api/register` | Pública | Cadastra um usuário |
 | `POST` | `/api/login` | Pública | Faz login e retorna o token JWT |
 | `GET` | `/api/rooms` | Pública | Lista salas com paginação (`?page=1&size=10`) |
-| `GET` | `/api/rooms/:id` | Pública | Busca uma sala pelo ID |
+| `GET` | `/api/rooms/:id` | Autenticado | Busca uma sala pelo ID |
+| `GET` | `/api/rooms/:id/reservations` | Autenticado | Lista reservas da sala (opcional `?date=YYYY-MM-DD`) |
 | `POST` | `/api/rooms` | Admin | Cadastra uma nova sala |
 | `PUT` | `/api/rooms/:id` | Admin | Atualiza os dados de uma sala |
 | `DELETE` | `/api/rooms/:id` | Admin | Remove uma sala (`204`) |
 | `POST` | `/api/reservations` | Autenticado | Cria uma reserva validando datas e conflito |
+| `GET` | `/api/reservations/me` | Autenticado | Lista as reservas do usuário logado |
+| `DELETE` | `/api/reservations/:id` | Dono ou Admin | Cancela uma reserva (`204`) |
 
 ### Exemplos de corpo JSON
 
