@@ -9,38 +9,63 @@ API REST para cadastro de usuários, gerenciamento de salas e reservas por horá
 - Zod (validação)
 - bcryptjs (hash de senha)
 - jsonwebtoken (autenticação JWT)
+- Jest e Supertest (testes)
 
-## Como rodar
+## Como baixar e rodar do zero
 
-1. Instale as dependências:
+1. Clone o repositório e entre na pasta:
+```bash
+git clone https://github.com/Gustavo2Toledo/reserva-salas-api.git
+cd reserva-salas-api
+```
+
+2. Instale as dependências:
 ```bash
 npm install
 ```
 
-2. Crie o arquivo `.env` na raiz do projeto:
+3. Crie o arquivo `.env` na raiz do projeto:
 ```env
 DATABASE_URL="file:./dev.db"
 PORT=3000
 JWT_SECRET="sua_chave_secreta"
 ```
 
-3. Rode as migrations e o seed inicial (cria usuário admin e salas de exemplo):
+4. Rode as migrations e o seed inicial:
 ```bash
 npx prisma migrate dev
 npm run seed
 ```
 
-4. Inicie o servidor:
+O seed já cria 3 salas e o usuário admin padrão:
+- **E-mail:** `admin@teste.com`
+- **Senha:** `admin123`
+
+5. Inicie o servidor:
 ```bash
 npm run dev
 ```
 
 A API vai rodar em `http://localhost:3000`.
 
-5. Para rodar os testes:
+## Como testar
+
+### 1. Testes automatizados (Jest + Supertest)
+Roda os 5 testes principais em um banco de teste separado (`prisma/test.db`), sem alterar os dados do `dev.db`:
 ```bash
 npm test
 ```
+
+### 2. Testar a API ao vivo (Postman, Insomnia ou terminal)
+Com o servidor rodando (`npm run dev`), o passo a passo para testar o fluxo completo é:
+
+1. **Login como admin** (`POST /api/login`) com `admin@teste.com` e `admin123`. Copie o `token` retornado.
+2. **Listar salas** (`GET /api/rooms?page=1&size=10`) para pegar o `id` de uma sala.
+3. **Criar uma sala** (`POST /api/rooms`) enviando o header `Authorization: Bearer <token_admin>`.
+4. **Cadastrar um usuário comum** (`POST /api/register`) e fazer login com ele (`POST /api/login`) para pegar o token de usuário comum.
+5. **Testar permissão `403`**: tentar criar sala (`POST /api/rooms`) usando o token de usuário comum.
+6. **Criar uma reserva** (`POST /api/reservations`) com uma data futura, passando o `roomId` e o token no header `Authorization: Bearer <token>`.
+7. **Testar conflito `409`**: enviar outra reserva para a mesma sala no mesmo horário.
 
 ## Rotas
 
@@ -57,7 +82,7 @@ As rotas privadas exigem o header `Authorization: Bearer <token>`.
 | `DELETE` | `/api/rooms/:id` | Admin | Remove uma sala (`204`) |
 | `POST` | `/api/reservations` | Autenticado | Cria uma reserva validando datas e conflito |
 
-### Exemplos de requisição
+### Exemplos de corpo JSON
 
 **Cadastro (`POST /api/register`):**
 ```json
@@ -65,6 +90,14 @@ As rotas privadas exigem o header `Authorization: Bearer <token>`.
   "name": "Gustavo",
   "email": "gustavo@teste.com",
   "password": "123456"
+}
+```
+
+**Login (`POST /api/login`):**
+```json
+{
+  "email": "admin@teste.com",
+  "password": "admin123"
 }
 ```
 
