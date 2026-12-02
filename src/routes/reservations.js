@@ -26,6 +26,32 @@ function sendValidationError(res, zodError) {
   });
 }
 
+// Listar reservas do usuário logado
+router.get('/me', auth, async (req, res) => {
+  try {
+    const reservations = await prisma.reservation.findMany({
+      where: {
+        userId: req.user.id
+      },
+      include: {
+        room: true
+      },
+      orderBy: {
+        start: 'asc'
+      }
+    });
+
+    return res.status(200).json(reservations);
+  } catch (error) {
+    console.error('Erro ao listar reservas:', error);
+
+    return res.status(500).json({
+      status: 500,
+      message: 'Erro ao listar reservas.'
+    });
+  }
+});
+
 router.post('/', auth, async (req, res) => {
   const result = reservationSchema.safeParse(req.body ?? {});
 
@@ -77,6 +103,7 @@ router.post('/', auth, async (req, res) => {
   }
 
   try {
+
     const room = await prisma.room.findUnique({
       where: { id: roomId }
     });
@@ -124,5 +151,34 @@ router.post('/', auth, async (req, res) => {
     });
   }
 });
+
+const authorizeReservation = require(
+  '../middlewares/authorizeReservation'
+);
+
+// Cancelar reserva
+router.delete(
+  '/:id',
+  auth,
+  authorizeReservation,
+  async (req, res) => {
+    try {
+      await prisma.reservation.delete({
+        where: {
+          id: req.params.id
+        }
+      });
+
+      return res.status(204).send();
+    } catch (error) {
+      console.error('Erro ao cancelar reserva:', error);
+
+      return res.status(500).json({
+        status: 500,
+        message: 'Erro ao cancelar reserva.'
+      });
+    }
+  }
+);
 
 module.exports = router;
