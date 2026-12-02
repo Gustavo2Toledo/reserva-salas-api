@@ -1,11 +1,12 @@
-
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
+const auth = require('../middlewares/auth');
+const requireAdmin = require('../middlewares/requireAdmin');
 
 const router = express.Router();
 const prisma = new PrismaClient();
 
-// LISTAR SALAS
+// LISTAR SALAS (pública)
 router.get('/', async (req, res) => {
   const page = Math.max(parseInt(req.query.page) || 1, 1);
   const size = Math.min(Math.max(parseInt(req.query.size) || 10, 1), 100);
@@ -23,12 +24,13 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Erro ao buscar salas:', error);
     return res.status(500).json({
-      error: 'Erro ao buscar salas.'
+      status: 500,
+      message: 'Erro ao buscar salas.'
     });
   }
 });
 
-// BUSCAR SALA POR ID
+// BUSCAR SALA POR ID (pública)
 router.get('/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -39,7 +41,8 @@ router.get('/:id', async (req, res) => {
 
     if (!room) {
       return res.status(404).json({
-        error: 'Sala não encontrada.'
+        status: 404,
+        message: 'Sala não encontrada.'
       });
     }
 
@@ -47,26 +50,38 @@ router.get('/:id', async (req, res) => {
   } catch (error) {
     console.error('Erro ao buscar sala:', error);
     return res.status(500).json({
-      error: 'Erro ao buscar sala.'
+      status: 500,
+      message: 'Erro ao buscar sala.'
     });
   }
 });
 
-// CADASTRAR SALA
-router.post('/', async (req, res) => {
+// CADASTRAR SALA (somente admin)
+router.post('/', auth, requireAdmin, async (req, res) => {
   const { name, capacity, location } = req.body;
   const parsedCapacity = Number(capacity);
+  const errors = [];
 
-  if (
-    typeof name !== 'string' ||
-    !name.trim() ||
-    !Number.isInteger(parsedCapacity) ||
-    parsedCapacity <= 0 ||
-    typeof location !== 'string' ||
-    !location.trim()
-  ) {
-    return res.status(400).json({
-      error: 'Informe nome, capacidade (inteiro positivo) e local válidos.'
+  if (typeof name !== 'string' || !name.trim()) {
+    errors.push({ field: 'name', message: 'Nome é obrigatório.' });
+  }
+
+  if (!Number.isInteger(parsedCapacity) || parsedCapacity <= 0) {
+    errors.push({
+      field: 'capacity',
+      message: 'Capacidade deve ser um inteiro positivo.'
+    });
+  }
+
+  if (typeof location !== 'string' || !location.trim()) {
+    errors.push({ field: 'location', message: 'Local é obrigatório.' });
+  }
+
+  if (errors.length > 0) {
+    return res.status(422).json({
+      status: 422,
+      message: 'Dados inválidos.',
+      errors
     });
   }
 
@@ -83,32 +98,58 @@ router.post('/', async (req, res) => {
   } catch (error) {
     console.error('Erro ao criar a sala:', error);
     return res.status(500).json({
-      error: 'Erro ao criar a sala.'
+      status: 500,
+      message: 'Erro ao criar a sala.'
     });
   }
 });
 
-// ATUALIZAR SALA
-router.put('/:id', async (req, res) => {
+// ATUALIZAR SALA (somente admin)
+router.put('/:id', auth, requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { name, capacity, location } = req.body;
 
   const parsedCapacity =
     capacity !== undefined ? Number(capacity) : undefined;
+  const errors = [];
+
+  if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
+    errors.push({ field: 'name', message: 'Nome inválido.' });
+  }
 
   if (
-    (name !== undefined &&
-      (typeof name !== 'string' || !name.trim())) ||
-    (capacity !== undefined &&
-      (!Number.isInteger(parsedCapacity) || parsedCapacity <= 0)) ||
-    (location !== undefined &&
-      (typeof location !== 'string' || !location.trim())) ||
-    (name === undefined &&
-      capacity === undefined &&
-      location === undefined)
+    capacity !== undefined &&
+    (!Number.isInteger(parsedCapacity) || parsedCapacity <= 0)
   ) {
-    return res.status(400).json({
-      error: 'Informe pelo menos um campo válido para atualização.'
+    errors.push({
+      field: 'capacity',
+      message: 'Capacidade deve ser um inteiro positivo.'
+    });
+  }
+
+  if (
+    location !== undefined &&
+    (typeof location !== 'string' || !location.trim())
+  ) {
+    errors.push({ field: 'location', message: 'Local inválido.' });
+  }
+
+  if (
+    name === undefined &&
+    capacity === undefined &&
+    location === undefined
+  ) {
+    errors.push({
+      field: 'body',
+      message: 'Informe pelo menos um campo para atualização.'
+    });
+  }
+
+  if (errors.length > 0) {
+    return res.status(422).json({
+      status: 422,
+      message: 'Dados inválidos.',
+      errors
     });
   }
 
@@ -119,7 +160,8 @@ router.put('/:id', async (req, res) => {
 
     if (!existingRoom) {
       return res.status(404).json({
-        error: 'Sala não encontrada.'
+        status: 404,
+        message: 'Sala não encontrada.'
       });
     }
 
@@ -136,13 +178,14 @@ router.put('/:id', async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar sala:', error);
     return res.status(500).json({
-      error: 'Erro ao atualizar sala.'
+      status: 500,
+      message: 'Erro ao atualizar sala.'
     });
   }
 });
 
-// EXCLUIR SALA
-router.delete('/:id', async (req, res) => {
+// EXCLUIR SALA (somente admin)
+router.delete('/:id', auth, requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
@@ -152,7 +195,8 @@ router.delete('/:id', async (req, res) => {
 
     if (!existingRoom) {
       return res.status(404).json({
-        error: 'Sala não encontrada.'
+        status: 404,
+        message: 'Sala não encontrada.'
       });
     }
 
@@ -160,13 +204,12 @@ router.delete('/:id', async (req, res) => {
       where: { id }
     });
 
-    return res.status(200).json({
-      message: 'Sala excluída com sucesso.'
-    });
+    return res.status(204).send();
   } catch (error) {
     console.error('Erro ao excluir sala:', error);
     return res.status(500).json({
-      error: 'Erro ao excluir sala.'
+      status: 500,
+      message: 'Erro ao excluir sala.'
     });
   }
 });
